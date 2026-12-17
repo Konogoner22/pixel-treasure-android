@@ -1,0 +1,63 @@
+
+name: Build Pixel Treasure Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build web app and create Android project
+        run: npm run android:add
+
+      - name: Build APK and AAB
+        run: |
+          cd android
+          ./gradlew --no-daemon clean assembleDebug
+          ./gradlew --no-daemon bundleRelease
+
+      - name: Collect APK and AAB
+        if: always()
+        run: |
+          mkdir -p dist-artifacts
+          find android/app/build/outputs \
+            -type f \( -name '*.apk' -o -name '*.aab' \) \
+            -exec cp {} dist-artifacts/ \;
+          ls -lah dist-artifacts
+
+      - name: Upload build files
+        uses: actions/upload-artifact@v4
+        with:
+          name: pixel-treasure-android
+          path: dist-artifacts/
+          if-no-files-found: error
+          retention-days: 14
